@@ -1462,6 +1462,37 @@ select option { background: #18181B; }
 .barcode-scan-cta:hover { border-color: rgba(255,107,43,.4); transform: translateY(-1px); }
 .barcode-scan-badge { width: 34px; height: 34px; background: rgba(255,107,43,.15); border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
 
+/* ── BARCODE RESULT CARD ── */
+.bc-product-card { background: rgba(255,107,43,.06); border: 1px solid rgba(255,107,43,.18); border-radius: 14px; padding: 14px; margin-bottom: 12px; animation: fadeIn .25s ease; }
+.bc-product-img { width: 54px; height: 54px; object-fit: contain; border-radius: 10px; background: #111; flex-shrink: 0; }
+.bc-product-icon { width: 54px; height: 54px; background: rgba(255,107,43,.1); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+.bc-product-name { font-size: 15px; font-weight: 700; line-height: 1.3; margin-bottom: 2px; }
+.bc-product-brand { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+.bc-product-code { font-size: 9px; font-family: 'Space Mono'; color: rgba(255,107,43,.6); letter-spacing: 1px; }
+
+/* Serving scaler */
+.bc-servings-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 13px; }
+.bc-serv-label { font-size: 9px; font-family: 'Space Mono'; letter-spacing: 2px; color: var(--muted); flex-shrink: 0; }
+.bc-serv-ctrl { display: flex; align-items: center; gap: 0; flex-shrink: 0; }
+.bc-serv-step { width: 30px; height: 30px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: border-color .15s; line-height: 1; }
+.bc-serv-step:hover { border-color: var(--accent); color: var(--accent); }
+.bc-serv-input { width: 52px; text-align: center; background: var(--card); border: 1px solid var(--border); border-top: none; border-bottom: none; border-radius: 0; color: var(--text); font-family: 'Space Mono'; font-size: 14px; font-weight: 700; padding: 6px 4px; outline: none; }
+.bc-serv-input:focus { border-color: var(--accent); }
+.bc-serv-size { font-size: 11px; color: var(--muted); font-family: 'Space Mono'; flex: 1; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Editable macro grid */
+.bc-macro-edit-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 14px; }
+.bc-macro-box { display: flex; flex-direction: column; gap: 5px; }
+.bc-macro-inp { font-size: 14px !important; padding: 8px 4px !important; }
+.bc-macro-lbl { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 9px; font-family: 'Space Mono'; letter-spacing: 1.5px; color: var(--muted); text-align: center; }
+.bc-macro-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+/* Recent scans */
+.bc-recent-item { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 9px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 5px; cursor: pointer; text-align: left; transition: border-color .15s; }
+.bc-recent-item:hover { border-color: var(--accent); background: rgba(255,107,43,.04); }
+.bc-recent-name { font-size: 12px; font-weight: 600; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 10px; }
+.bc-recent-cal { font-size: 11px; font-family: 'Space Mono'; color: var(--accent); flex-shrink: 0; }
+
 /* ── PROGRESSIVE OVERLOAD HINT ── */
 .overload-hint { font-size: 11px; color: rgba(255,107,43,.85); margin-top: 5px; line-height: 1.4; }
 .overload-hint strong { color: var(--accent); }

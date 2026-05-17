@@ -11,6 +11,7 @@ var FOOD = (function () {
   var addingTo='Snacks';
   var pendingScannedItems=[];
   var barcodeStream=null, barcodeReader=null, flashTrack=null, flashOn=false;
+  var bcProduct=null;
   var swipeListenerAdded=false;
 
   var FOOD_DB=[
@@ -588,6 +589,7 @@ var FOOD = (function () {
         '<div style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;" id="bc-meal-chips">'+
           MEALS.map(function(m){return '<button class="scan-meal-chip'+(m===addingTo?' active':'')+'" onclick="FOOD.setBcMeal(\''+m+'\',this)">'+MEAL_ICONS[m]+' '+m+'</button>';}).join('')+
         '</div>'+
+        '<div id="bc-recent-wrap"></div>'+
         '<div class="scan-view-wrap" id="bc-view-wrap">'+
           '<video id="barcode-video" autoplay playsinline muted style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;"></video>'+
           '<canvas id="bc-live-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;display:block;"></canvas>'+
@@ -600,7 +602,7 @@ var FOOD = (function () {
             '<div class="scan-brain-emoji">📊</div>'+
             '<div class="scan-brain-rings"><div class="sbr sbr1"></div><div class="sbr sbr2"></div><div class="sbr sbr3"></div></div>'+
           '</div>'+
-          '<div style="font-size:13px;color:var(--muted);margin-top:14px;text-align:center;font-weight:600;">Looking up product…</div>'+
+          '<div style="font-size:13px;color:var(--muted);margin-top:14px;text-align:center;font-weight:600;">Fetching nutrition data… 🧠</div>'+
           '<div class="scan-prog-bar"><div id="bc-prog-fill" class="scan-prog-fill" style="width:15%;"></div></div>'+
         '</div>'+
         '<div id="bc-result" class="hidden"></div>'+
@@ -608,6 +610,7 @@ var FOOD = (function () {
     document.body.appendChild(wrap);
     wrap.onclick=function(e){if(e.target===wrap) FOOD.closeBarcodeScan();};
     initBarcodeReader();
+    renderBcRecent();
   }
 
   function setBcMeal(meal,btn){
@@ -740,41 +743,125 @@ var FOOD = (function () {
     var name=((product.product_name||product.product_name_en||'Unknown Product')+'').trim();
     var brand=((product.brands||'')+'').trim();
     var serving=(product.serving_size||'100g')+'';
-    var cal=Math.round(+(n['energy-kcal_serving']||n['energy-kcal_100g']||0));
-    var prot=Math.max(0,parseFloat((+(n.proteins_serving||n.proteins_100g||0)).toFixed(1)));
-    var carbs=Math.max(0,parseFloat((+(n.carbohydrates_serving||n.carbohydrates_100g||0)).toFixed(1)));
-    var fat=Math.max(0,parseFloat((+(n.fat_serving||n.fat_100g||0)).toFixed(1)));
+    var baseCal=Math.round(+(n['energy-kcal_serving']||n['energy-kcal_100g']||0));
+    var baseProt=Math.max(0,parseFloat((+(n.proteins_serving||n.proteins_100g||0)).toFixed(1)));
+    var baseCarbs=Math.max(0,parseFloat((+(n.carbohydrates_serving||n.carbohydrates_100g||0)).toFixed(1)));
+    var baseFat=Math.max(0,parseFloat((+(n.fat_serving||n.fat_100g||0)).toFixed(1)));
     var img=product.image_front_small_url||product.image_small_url||'';
     var meal=addingTo||'Snacks';
-    var safeName=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    var safeServing=serving.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    bcProduct={name:name,brand:brand,serving:serving,img:img,code:code,baseCal:baseCal,baseProt:baseProt,baseCarbs:baseCarbs,baseFat:baseFat};
     result.classList.remove('hidden');
     result.innerHTML=
-      '<div style="background:rgba(255,107,43,.06);border:1px solid rgba(255,107,43,.18);border-radius:14px;padding:14px;margin-bottom:12px;">'+
+      '<div class="bc-product-card">'+
         '<div style="font-size:9px;font-family:\'Space Mono\';letter-spacing:2px;color:var(--accent);margin-bottom:10px;">📊 PRODUCT FOUND</div>'+
         '<div style="display:flex;align-items:flex-start;gap:12px;">'+
-          (img?'<img src="'+img+'" onerror="this.style.display=\'none\'" style="width:54px;height:54px;object-fit:contain;border-radius:10px;background:#111;flex-shrink:0;" />'
-              :'<div style="width:54px;height:54px;background:rgba(255,107,43,.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">🛒</div>')+
+          (img?'<img src="'+img+'" onerror="this.style.display=\'none\'" class="bc-product-img" />'
+              :'<div class="bc-product-icon">🛒</div>')+
           '<div style="flex:1;min-width:0;">'+
-            '<div style="font-size:15px;font-weight:700;line-height:1.3;margin-bottom:2px;">'+name+'</div>'+
-            (brand?'<div style="font-size:11px;color:var(--muted);margin-bottom:3px;">'+brand+'</div>':'')+
-            '<div style="font-size:9px;font-family:\'Space Mono\';color:rgba(255,107,43,.6);letter-spacing:1px;">BARCODE: '+code+'</div>'+
+            '<div class="bc-product-name">'+name+'</div>'+
+            (brand?'<div class="bc-product-brand">'+brand+'</div>':'')+
+            '<div class="bc-product-code">📊 '+code+'</div>'+
           '</div>'+
         '</div>'+
       '</div>'+
-      '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px;">'+
-        '<div style="background:var(--bg);border-radius:10px;padding:8px 4px;text-align:center;"><div style="font-family:\'Space Mono\';font-size:15px;font-weight:700;">'+cal+'</div><div style="font-size:9px;color:var(--muted);margin-top:1px;">kcal</div></div>'+
-        '<div style="background:var(--bg);border-radius:10px;padding:8px 4px;text-align:center;"><div style="font-family:\'Space Mono\';font-size:15px;font-weight:700;">'+prot+'g</div><div style="font-size:9px;color:var(--muted);margin-top:1px;">protein</div></div>'+
-        '<div style="background:var(--bg);border-radius:10px;padding:8px 4px;text-align:center;"><div style="font-family:\'Space Mono\';font-size:15px;font-weight:700;">'+carbs+'g</div><div style="font-size:9px;color:var(--muted);margin-top:1px;">carbs</div></div>'+
-        '<div style="background:var(--bg);border-radius:10px;padding:8px 4px;text-align:center;"><div style="font-family:\'Space Mono\';font-size:15px;font-weight:700;">'+fat+'g</div><div style="font-size:9px;color:var(--muted);margin-top:1px;">fat</div></div>'+
+      '<div class="bc-servings-row">'+
+        '<span class="bc-serv-label">SERVINGS</span>'+
+        '<div class="bc-serv-ctrl">'+
+          '<button class="bc-serv-step" onclick="FOOD.bcStepServing(-0.5)">−</button>'+
+          '<input id="bc-servings" type="number" class="bc-serv-input" value="1" min="0.5" step="0.5" oninput="FOOD.bcUpdateServings()">'+
+          '<button class="bc-serv-step" onclick="FOOD.bcStepServing(0.5)">+</button>'+
+        '</div>'+
+        '<span class="bc-serv-size">× '+serving+'</span>'+
       '</div>'+
-      '<div style="font-size:11px;color:var(--muted);margin-bottom:12px;text-align:center;">Per serving · '+serving+'</div>'+
-      '<button class="btn-primary" style="margin-bottom:8px;" onclick="FOOD.logBarcodeProduct(\''+safeName+'\',\''+safeServing+'\','+cal+','+prot+','+carbs+','+fat+')">Add to '+meal+' ✓</button>'+
-      '<button class="btn-ghost" style="width:100%;" onclick="FOOD.closeBarcodeScan()">✕ Close</button>';
+      '<div style="font-size:9px;font-family:\'Space Mono\';letter-spacing:1.5px;color:var(--muted);margin-bottom:8px;text-align:center;">EDIT MACROS BELOW IF NEEDED</div>'+
+      '<div class="bc-macro-edit-grid">'+
+        '<div class="bc-macro-box"><input id="bc-edit-cal" type="number" class="set-inp bc-macro-inp" value="'+baseCal+'"><div class="bc-macro-lbl"><span class="bc-macro-dot" style="background:var(--accent);"></span>KCAL</div></div>'+
+        '<div class="bc-macro-box"><input id="bc-edit-prot" type="number" class="set-inp bc-macro-inp" value="'+baseProt+'"><div class="bc-macro-lbl"><span class="bc-macro-dot" style="background:#4ADE80;"></span>PROTEIN</div></div>'+
+        '<div class="bc-macro-box"><input id="bc-edit-carbs" type="number" class="set-inp bc-macro-inp" value="'+baseCarbs+'"><div class="bc-macro-lbl"><span class="bc-macro-dot" style="background:#FBBF24;"></span>CARBS</div></div>'+
+        '<div class="bc-macro-box"><input id="bc-edit-fat" type="number" class="set-inp bc-macro-inp" value="'+baseFat+'"><div class="bc-macro-lbl"><span class="bc-macro-dot" style="background:#60A5FA;"></span>FAT</div></div>'+
+      '</div>'+
+      '<button class="btn-primary" style="margin-bottom:8px;" onclick="FOOD.logBarcodeProduct()">Add to '+meal+' ✓</button>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'+
+        '<button class="btn-ghost" onclick="FOOD.rescanBarcode()">🔄 Scan Again</button>'+
+        '<button class="btn-ghost" onclick="FOOD.closeBarcodeScan()">✕ Close</button>'+
+      '</div>';
   }
 
-  function logBarcodeProduct(name,qty,cal,prot,carbs,fat){
+  function bcUpdateServings(){
+    if(!bcProduct) return;
+    var inp=$('bc-servings');
+    var mult=Math.max(0.5,parseFloat(inp?inp.value:1)||1);
+    var ci=$('bc-edit-cal'), pi=$('bc-edit-prot'), cri=$('bc-edit-carbs'), fi=$('bc-edit-fat');
+    if(ci) ci.value=Math.round(bcProduct.baseCal*mult);
+    if(pi) pi.value=Math.round(bcProduct.baseProt*mult*10)/10;
+    if(cri) cri.value=Math.round(bcProduct.baseCarbs*mult*10)/10;
+    if(fi) fi.value=Math.round(bcProduct.baseFat*mult*10)/10;
+  }
+
+  function bcStepServing(delta){
+    var inp=$('bc-servings'); if(!inp) return;
+    var val=Math.max(0.5,Math.round((parseFloat(inp.value||1)+delta)*2)/2);
+    inp.value=val;
+    bcUpdateServings();
+  }
+
+  function rescanBarcode(){
+    bcProduct=null;
+    var result=$('bc-result'); if(result){result.classList.add('hidden'); result.innerHTML='';}
+    var chips=$('bc-meal-chips'); if(chips) chips.style.display='';
+    var recent=$('bc-recent-wrap'); if(recent) recent.style.display='';
+    var viewWrap=$('bc-view-wrap'); if(viewWrap) viewWrap.style.display='';
+    var loading=$('bc-loading'); if(loading) loading.classList.add('hidden');
+    var fill=$('bc-prog-fill'); if(fill) fill.style.width='15%';
+    var hint=$('barcode-hint'); if(hint) hint.textContent='Align barcode within the frame';
+    if(!barcodeReader) initBarcodeReader();
+  }
+
+  function getRecentScans(){
+    try{return JSON.parse(localStorage.getItem('forge_recent_scans')||'[]');}catch(e){return [];}
+  }
+
+  function saveRecentScan(item){
+    var scans=getRecentScans();
+    scans=scans.filter(function(s){return s.name!==item.name;});
+    scans.unshift(item);
+    try{localStorage.setItem('forge_recent_scans',JSON.stringify(scans.slice(0,5)));}catch(e){}
+  }
+
+  function renderBcRecent(){
+    var wrap=$('bc-recent-wrap'); if(!wrap) return;
+    var scans=getRecentScans();
+    if(!scans.length){wrap.innerHTML=''; return;}
+    wrap.innerHTML=
+      '<div style="margin-bottom:10px;">'+
+        '<div style="font-size:9px;font-family:\'Space Mono\';letter-spacing:2px;color:var(--muted);margin-bottom:8px;">RECENT SCANS</div>'+
+        scans.map(function(s){
+          var safeName=(s.name||'').replace(/'/g,"\\'");
+          return '<button class="bc-recent-item" onclick="FOOD.logRecentScan(\''+safeName+'\','+
+            (s.calories||0)+','+(s.protein||0)+','+(s.carbs||0)+','+(s.fat||0)+',\''+((s.qty||'').replace(/'/g,"\\'")||'1 serving')+'\')" >'+
+            '<span class="bc-recent-name">'+s.name+'</span>'+
+            '<span class="bc-recent-cal">'+Math.round(s.calories||0)+' kcal</span>'+
+          '</button>';
+        }).join('')+
+      '</div>';
+  }
+
+  function logRecentScan(name,cal,prot,carbs,fat,qty){
     logFood({name:name,qty:qty,calories:cal,protein:prot,carbs:carbs,fat:fat,meal:addingTo||'Snacks',barcode_scanned:true});
+    closeBarcodeScan();
+    renderPanel(FORGE.getUser());
+  }
+
+  function logBarcodeProduct(){
+    if(!bcProduct) return;
+    var servings=Math.max(0.5,parseFloat(($('bc-servings')||{}).value||1)||1);
+    var qty=servings===1?bcProduct.serving:(servings+' × '+bcProduct.serving);
+    var cal=parseFloat(($('bc-edit-cal')||{}).value||0)||0;
+    var prot=parseFloat(($('bc-edit-prot')||{}).value||0)||0;
+    var carbs=parseFloat(($('bc-edit-carbs')||{}).value||0)||0;
+    var fat=parseFloat(($('bc-edit-fat')||{}).value||0)||0;
+    saveRecentScan({name:bcProduct.name,calories:cal,protein:prot,carbs:carbs,fat:fat,qty:bcProduct.serving});
+    logFood({name:bcProduct.name,qty:qty,calories:cal,protein:prot,carbs:carbs,fat:fat,meal:addingTo||'Snacks',barcode_scanned:true});
     closeBarcodeScan();
     renderPanel(FORGE.getUser());
   }
@@ -822,6 +909,8 @@ var FOOD = (function () {
     captureAndAnalyze:captureAndAnalyze, retakeScan:retakeScan,
     toggleScanItem:toggleScanItem, logAllScanned:logAllScanned,
     openBarcodeScan:openBarcodeScan, closeBarcodeScan:closeBarcodeScan,
-    setBcMeal:setBcMeal, toggleFlash:toggleFlash, logBarcodeProduct:logBarcodeProduct
+    setBcMeal:setBcMeal, toggleFlash:toggleFlash, logBarcodeProduct:logBarcodeProduct,
+    bcUpdateServings:bcUpdateServings, bcStepServing:bcStepServing,
+    rescanBarcode:rescanBarcode, logRecentScan:logRecentScan
   };
 })();
